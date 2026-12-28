@@ -136,6 +136,14 @@ function authed(req, url) {
   if (url.searchParams.get('t') === config.token || req.headers['x-token'] === config.token) return true;
   return (req.headers.cookie || '').split(';').some((c) => c.trim() === `pp=${config.token}`);
 }
+function trustedLocal(req) {
+  const host = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) return false;
+  const o = req.headers.origin;
+  if (!o) return req.headers['sec-fetch-site'] !== 'cross-site' && req.headers['sec-fetch-site'] !== 'same-site';
+  if (o.startsWith('chrome-extension://')) return true;
+  try { return ['127.0.0.1', 'localhost'].includes(new URL(o).hostname); } catch { return false; }
+}
 function readBody(req, limit = 1e6) {
   return new Promise((resolve) => {
     let b = '';
@@ -227,6 +235,11 @@ const routes = {
     if (what === 'calendar') broadcast('calendar', await mac.refreshCalendar());
     json(res, 200, { ok: true });
   },
+  // From the PhonePanel Chrome extension: YouTube tab state in, queued commands out
+  'POST /api/ext/youtube': async (req, res) => {
+    if (!isLocal(req)) return json(res, 403, {});
+    json(res, 200, { commands: media.extReport(await readBody(req)) });
+  },
   'GET /api/state': async (req, res) => { lastStateHit = Date.now(); json(res, 200, snapshot()); },
   'GET /api/info': async (req, res) => json(res, 200, { urls: lanIPs().map((ip) => `http://${ip}:${config.port}/?t=${config.token}`) }),
 };
@@ -266,6 +279,9 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, { ok: true });
   }
 
+  // Without the token, only this Mac's own tools get in: not a web page in a browser here (cross-site
+  // requests or DNS rebinding). The island and hook send no Origin; the extension's is chrome-extension://.
+  if (isLocal(req) && !authed(req, url) && !trustedLocal(req)) return json(res, 403, { error: 'forbidden' });
   if (!isLocal(req) && !authed(req, url)) {
     res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
     return res.end('Open the link the Mac printed (it has ?t=...).');

@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "PhonePanel for YouTube",
+  "version": "1.0.0",
+  "description": "Shows what YouTube is playing on PhonePanel and lets your phone control it. Talks only to PhonePanel on this Mac.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1/*", "*://www.youtube.com/*", "*://music.youtube.com/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["*://www.youtube.com/*", "*://music.youtube.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "action": { "default_title": "PhonePanel", "default_popup": "popup.html" }
+}

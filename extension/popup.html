@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+  body { width: 240px; margin: 0; padding: 14px; font: 13px -apple-system, system-ui, sans-serif; color: #eee;
+         background: linear-gradient(135deg, #ff3d7f, #ff8a3d); }
+  .card { background: rgba(0,0,0,.35); border-radius: 12px; padding: 12px; }
+  h1 { font-size: 14px; margin: 0 0 8px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: #aaa; }
+  .ok .dot { background: #4cff8f; } .bad .dot { background: #ff5a5a; }
+  label { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; opacity: .85; }
+  input { width: 70px; border: 0; border-radius: 6px; padding: 4px 6px; background: rgba(255,255,255,.15); color: #fff; }
+  p { margin: 8px 0 0; opacity: .75; font-size: 12px; line-height: 1.35; }
+</style>
+<div class="card">
+  <h1>PhonePanel</h1>
+  <div id="st"><span class="dot"></span><span id="msg">Checking…</span></div>
+  <label>Port <input id="port" type="number" min="1" max="65535"></label>
+  <p>Play something on YouTube or YouTube Music and it shows up on your phone.</p>
+</div>
+<script src="popup.js"></script>

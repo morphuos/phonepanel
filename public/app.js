@@ -213,7 +213,7 @@ function renderMedia() {
       : '';
   }
   $('mPPIcon').setAttribute('href', m && m.state === 'playing' ? '#i-pause' : '#i-play');
-  $('mNote').innerHTML = md.chromeJsBlocked ? 'To control YouTube: in Chrome on the Mac, open <b>View → Developer → Allow JavaScript from Apple Events</b>.' : '';
+  $('mNote').innerHTML = md.chromeJsBlocked ? 'For live YouTube: install the PhonePanel extension in Chrome (the <b>extension</b> folder, see the README).' : '';
   if (S.volume && document.activeElement !== $('mVol')) { $('mVol').value = S.volume.level ?? 0; $('mVolText').textContent = S.volume.muted ? 'muted' : (S.volume.level ?? '') + '%'; }
 }
 $('mSources').addEventListener('click', (e) => { const b = e.target.closest('[data-src]'); if (b) { pickedSource = b.dataset.src; renderMedia(); } });

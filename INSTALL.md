@@ -21,7 +21,7 @@ open start.command        # or double-click it in Finder
 - Accessibility: remote click and typing, media keys
 - Automation (Spotify, Music, Chrome, System Events, Finder): media control and shortcuts
 
-For live YouTube progress and control: Chrome → View → Developer → Allow JavaScript from Apple Events.
+For live YouTube: in Chrome open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and pick `~/phonepanel/extension`.
 
 ## Updating
 

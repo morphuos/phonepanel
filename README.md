@@ -22,4 +22,13 @@ Phone tabs: Home, Media (Spotify, Music, YouTube in Chrome, watch on phone), Cal
 Claude, ChatGPT/Codex, Actions, Clipboard, Files (shelf at ~/Downloads/PhonePanel), Screen (live view + remote click/typing).
 
 Permissions macOS will ask for (give them to Terminal): Calendars, Screen & System Audio Recording, Accessibility,
-Automation (Spotify, Music, Chrome, System Events, Finder). For YouTube: Chrome → View → Developer → Allow JavaScript from Apple Events.
+Automation (Spotify, Music, Chrome, System Events, Finder). For live YouTube and YouTube Music: install the Chrome extension (below).
+
+## Chrome extension (live YouTube)
+
+1. Open `chrome://extensions` and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose the `extension` folder.
+3. Reload any open YouTube tabs. The extension's popup shows whether it's connected.
+
+It talks only to PhonePanel on this Mac (127.0.0.1) and only runs on youtube.com and music.youtube.com.
+Without it, PhonePanel still shows the open video's title and controls play/pause with media keys.
