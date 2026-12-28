@@ -1,0 +1,8 @@
+{
+  "name": "phonepanel",
+  "version": "1.0.0",
+  "description": "Turn an old phone into a control panel for your Mac (stats, media, Claude Code prompts) plus a notch island. Adds /phonepanel-setup, which installs it.",
+  "author": { "name": "morphuos" },
+  "repository": "https://github.com/morphuos/phonepanel",
+  "license": "MIT"
+}

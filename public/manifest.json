@@ -1,0 +1,9 @@
+{
+  "name": "PhonePanel",
+  "short_name": "PhonePanel",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#0e0f11",
+  "theme_color": "#0e0f11",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}

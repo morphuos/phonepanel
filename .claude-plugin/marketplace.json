@@ -1,0 +1,11 @@
+{
+  "name": "phonepanel",
+  "owner": { "name": "morphuos" },
+  "plugins": [
+    {
+      "name": "phonepanel",
+      "source": "./",
+      "description": "Old phone as a Mac control panel + notch island. Run /phonepanel-setup after installing."
+    }
+  ]
+}
