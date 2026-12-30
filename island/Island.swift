@@ -4,6 +4,7 @@ import AppKit
 import SwiftUI
 import IOKit.ps
 import UniformTypeIdentifiers
+import Combine
 
 let SERVER = ProcessInfo.processInfo.environment["PHONEPANEL_URL"] ?? "http://127.0.0.1:8790"
 
@@ -148,6 +149,7 @@ struct IslandView: View {
   @State private var dropTargeted = false
   @State private var hovered: String? = nil
   @State private var copiedId: String? = nil
+  @State private var slideDir = 1 // 1: new pane comes in from the right
 
   var prompts: [Prompt] { store.snap?.prompts ?? [] }
   var track: Track? { store.snap?.media?.active }
@@ -190,8 +192,8 @@ struct IslandView: View {
         }
         group.notify(queue: .main) {
           store.post("/api/files/add", ["paths": paths])
-          store.show("Kept \(paths.count) file\(paths.count == 1 ? "" : "s")", Pane.shelf.colors[0])
-          pane = .shelf
+          store.show("Moved \(paths.count) file\(paths.count == 1 ? "" : "s") to the shelf", Pane.shelf.colors[0])
+          go(.shelf)
         }
         return true
       }
@@ -199,6 +201,8 @@ struct IslandView: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     .preferredColorScheme(.dark)
+    .onReceive(model.swipe) { d in if prompts.isEmpty { step(d) } }
+    .onChange(of: pane) { p in model.paneScrolls = (p == .clipboard || p == .shelf) }
   }
 
   // soft colored light inside the black island
@@ -240,25 +244,46 @@ struct IslandView: View {
   // MARK: expanded
   var expanded: some View {
     VStack(alignment: .leading, spacing: 12) {
+      // two tabs left of the notch, two right of it
       HStack(spacing: 6) {
-        header
-        Spacer(minLength: 8)
-        if prompts.isEmpty { ForEach(Pane.allCases, id: \.self) { tab($0) } }
+        if prompts.isEmpty {
+          tab(.now); tab(.clipboard)
+          Spacer(minLength: 0)
+          Color.clear.frame(width: model.notchWidth + 16)
+          Spacer(minLength: 0)
+          tab(.shelf); tab(.agents)
+        } else { Spacer() }
       }
-      .padding(.top, model.notchHeight - 2)
+      .frame(height: model.notchHeight)
 
-      Group {
+      ZStack(alignment: .topLeading) {
         if !prompts.isEmpty { promptCard(prompts[0]) }
         else {
-          switch pane {
-          case .now: nowPane
-          case .clipboard: clipPane
-          case .shelf: shelfPane
-          case .agents: agentsPane
+          Group {
+            switch pane {
+            case .now: nowPane
+            case .clipboard: clipPane
+            case .shelf: shelfPane
+            case .agents: agentsPane
+            }
           }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .id(pane)
+          .transition(.asymmetric(
+            insertion: .move(edge: slideDir > 0 ? .trailing : .leading).combined(with: .opacity),
+            removal: .move(edge: slideDir > 0 ? .leading : .trailing).combined(with: .opacity)))
         }
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .clipped()
+
+      if prompts.isEmpty {
+        HStack(spacing: 8) {
+          header
+          Spacer(minLength: 8)
+          dots
+        }
+      }
 
       if !store.online {
         Label("PhonePanel server isn't running", systemImage: "exclamationmark.triangle.fill").font(.system(size: 11)).foregroundColor(.orange)
@@ -279,8 +304,33 @@ struct IslandView: View {
     .padding(.horizontal, on ? 11 : 8).padding(.vertical, 5)
     .background(Capsule().fill(on ? AnyShapeStyle(p.gradient) : AnyShapeStyle(p.colors[0].opacity(0.14))))
     .contentShape(Capsule())
-    .onHover { if $0 { withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { pane = p } } }
-    .onTapGesture { pane = p }
+    .onHover { if $0 { go(p) } }
+    .onTapGesture { go(p) }
+  }
+
+  func go(_ p: Pane) {
+    guard p != pane else { return }
+    let all = Pane.allCases
+    slideDir = all.firstIndex(of: p)! > all.firstIndex(of: pane)! ? 1 : -1
+    withAnimation(.spring(response: 0.38, dampingFraction: 0.86)) { pane = p }
+  }
+
+  // trackpad swipe: +1 next pane, -1 previous (stops at the ends, like a slider)
+  func step(_ d: Int) {
+    let all = Pane.allCases
+    let i = all.firstIndex(of: pane)! + d
+    if i >= 0 && i < all.count { go(all[i]) }
+  }
+
+  var dots: some View {
+    HStack(spacing: 5) {
+      ForEach(Pane.allCases, id: \.self) { p in
+        Capsule().fill(p == pane ? AnyShapeStyle(p.gradient) : AnyShapeStyle(Color.white.opacity(0.22)))
+          .frame(width: p == pane ? 16 : 6, height: 6)
+          .onTapGesture { go(p) }
+      }
+    }
+    .animation(.spring(response: 0.3, dampingFraction: 0.8), value: pane)
   }
 
   @ViewBuilder var header: some View {
@@ -616,6 +666,8 @@ final class WindowModel: ObservableObject {
   @Published var expanded = false
   @Published var peek: Note? = nil
   @Published var dragging = false
+  let swipe = PassthroughSubject<Int, Never>()
+  var paneScrolls = false // the pane has its own sideways card row
   let notchWidth: CGFloat
   let notchHeight: CGFloat
   init(notchWidth: CGFloat, notchHeight: CGFloat) { self.notchWidth = notchWidth; self.notchHeight = notchHeight }
@@ -663,6 +715,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     store.onNewPrompt = { [weak self] in self?.setExpanded(true, sticky: 20); NSSound(named: "Glass")?.play() }
     store.onNote = { [weak self] n in self?.showNote(n) }
 
+    // two-finger swipe left/right on the island switches panes
+    NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] e in self?.handleScroll(e); return e }
+
     // hover: expand when the mouse reaches the island
     hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in self?.checkHover() }
 
@@ -674,6 +729,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     powerChanged()
     NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { [weak self] _ in
       self?.store.show("Welcome back", .white, seconds: 2)
+    }
+  }
+
+  var swipeAcc: CGFloat = 0
+  var swipeFired = false
+  func handleScroll(_ e: NSEvent) {
+    guard model.expanded, e.hasPreciseScrollingDeltas else { return }
+    if e.phase == .began || e.phase == .mayBegin { swipeAcc = 0; swipeFired = false }
+    if !e.momentumPhase.isEmpty || swipeFired { return }
+    // over a sideways card row the swipe scrolls the cards; the top and bottom bars still switch panes
+    if model.paneScrolls {
+      let r = islandRect(), y = NSEvent.mouseLocation.y
+      if y < r.maxY - model.notchHeight && y > r.minY + 36 { return }
+    }
+    // follow the fingers whatever the natural-scrolling setting is
+    let dx = e.isDirectionInvertedFromDevice ? e.scrollingDeltaX : -e.scrollingDeltaX
+    if abs(e.scrollingDeltaX) < abs(e.scrollingDeltaY) { return }
+    swipeAcc += dx
+    if abs(swipeAcc) > 45 {
+      swipeFired = true
+      model.swipe.send(swipeAcc < 0 ? 1 : -1) // fingers left: next pane
     }
   }
 

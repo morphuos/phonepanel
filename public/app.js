@@ -14,14 +14,14 @@ function buzz(ms = 25) { if (navigator.vibrate) navigator.vibrate(ms); }
 // ---------- tabs ----------
 const TABS = [
   ['home', 'Home', 'home'], ['media', 'Media', 'media'], ['calendar', 'Calendar', 'calendar'], ['mail', 'Mail', 'mail'],
-  ['claude', 'Claude', 'spark'], ['chatgpt', 'ChatGPT', 'chat'], ['shortcuts', 'Actions', 'bolt'],
+  ['claude', 'Claude', 'spark'], ['chatgpt', 'ChatGPT', 'chat'], ['shortcuts', 'Actions', 'bolt'], ['apps', 'Apps', 'grid'],
   ['clipboard', 'Clipboard', 'clip'], ['files', 'Files', 'folder'], ['screen', 'Screen', 'screen'],
 ];
 // one gradient per tab: [glow 1, glow 2, accent]
 const THEME = {
   home: ['#5b3cf5', '#c23fd8', '#a78bfa'], media: ['#ff2e7e', '#ff8a3d', '#ff7aa8'], calendar: ['#00b4d8', '#3a5bff', '#5cd3ff'],
   mail: ['#2f6bff', '#00d1c1', '#6aa6ff'], claude: ['#ff8a2a', '#d9482b', '#ffb066'], chatgpt: ['#10a37f', '#0bd3a0', '#4be3b8'],
-  shortcuts: ['#a43cff', '#ff3cac', '#d68bff'], clipboard: ['#4b6cb7', '#8e9eab', '#9fb4ff'], files: ['#f7b733', '#fc4a1a', '#ffc86b'],
+  shortcuts: ['#a43cff', '#ff3cac', '#d68bff'], apps: ['#ff416c', '#6a3cff', '#ff8fb1'], clipboard: ['#4b6cb7', '#8e9eab', '#9fb4ff'], files: ['#f7b733', '#fc4a1a', '#ffc86b'],
   screen: ['#1e3c72', '#2a5298', '#7fa8ff'],
 };
 const pages = $('pages');
@@ -352,6 +352,39 @@ async function runShortcut(id) {
 }
 $('userSc').addEventListener('click', (e) => { const b = e.target.closest('[data-user-sc]'); if (b) { buzz(40); post('/api/shortcut', { shortcut: b.dataset.userSc }); toast('Running ' + b.dataset.userSc); } });
 
+// ---------- open apps: quit / force quit ----------
+const fmtMem = (b) => b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.round(b / 1e6) + ' MB';
+let armed = null; // pid waiting for a second tap on Force quit
+function renderApps() {
+  const list = S.running || [];
+  const total = list.reduce((n, a) => n + (a.memory || 0), 0);
+  $('appsSub').textContent = list.length ? `${list.length} open · ${fmtMem(total)}` : '';
+  $('appList').innerHTML = list.length ? list.map((a) => `
+    <div class="app-card${a.active ? ' front' : ''}">
+      <div class="app-top" data-app-focus="${a.pid}">
+        ${a.icon ? `<img src="/appicon/${encodeURIComponent(a.icon)}" alt="">` : `<div class="app-letter">${esc((a.name || '?')[0])}</div>`}
+        <div class="grow"><div class="t">${esc(a.name)}</div><div class="sub">${fmtMem(a.memory || 0)}${a.hidden ? ' · hidden' : ''}${a.active ? ' · in front' : ''}</div></div>
+      </div>
+      <div class="row">
+        <button class="small" data-app-quit="${a.pid}">Quit</button>
+        <button class="small danger${armed === a.pid ? ' armed' : ''}" data-app-force="${a.pid}">${armed === a.pid ? 'Tap again' : 'Force quit'}</button>
+      </div>
+    </div>`).join('')
+    : '<div class="empty">Loading the apps open on the Mac…</div>';
+}
+$('appList').addEventListener('click', async (e) => {
+  const q = e.target.closest('[data-app-quit]'), f = e.target.closest('[data-app-force]'), o = e.target.closest('[data-app-focus]');
+  const name = (pid) => ((S.running || []).find((a) => a.pid === pid) || {}).name || 'App';
+  if (q) { const pid = Number(q.dataset.appQuit); buzz(30); await post('/api/apps', { pid, action: 'quit' }); toast(`Asked ${name(pid)} to quit`); }
+  else if (f) {
+    const pid = Number(f.dataset.appForce);
+    if (armed !== pid) { armed = pid; buzz(20); renderApps(); setTimeout(() => { if (armed === pid) { armed = null; renderApps(); } }, 3000); return; }
+    armed = null; buzz(60);
+    const r = await post('/api/apps', { pid, action: 'force' });
+    toast(r.ok ? `Force quit ${name(pid)}` : `Couldn't force quit ${name(pid)}`);
+  } else if (o) { post('/api/apps', { pid: Number(o.dataset.appFocus), action: 'focus' }); toast(`${name(Number(o.dataset.appFocus))} brought to front`); }
+});
+
 // ---------- clipboard ----------
 function copyOnPhone(text) {
   const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = 0;
@@ -411,6 +444,7 @@ $('screenWrap').addEventListener('touchend', () => { lastY = null; });
 
 // ---------- live connection ----------
 const RENDER = {
+  running: renderApps,
   stats: () => { renderStats(); renderHome(); },
   media: () => { renderMedia(); renderHome(); renderIsland(); }, volume: renderMedia,
   prompts: renderPrompts,

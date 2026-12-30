@@ -19,7 +19,7 @@ By hand: see [INSTALL.md](INSTALL.md).
 - Rebuild native parts: `swiftc -O helper/machelper.swift -o bin/machelper` and `island/build.sh`
 
 Phone tabs: Home, Media (Spotify, Music, YouTube in Chrome, watch on phone), Calendar, Mail (Gmail, read-only),
-Claude, ChatGPT/Codex, Actions, Clipboard, Files (shelf at ~/Downloads/PhonePanel), Screen (live view + remote click/typing).
+Claude, ChatGPT/Codex, Actions, Apps (quit / force quit), Clipboard, Files (shelf at ~/Downloads/PhonePanel; files dropped on the island are moved there under their own name), Screen (live view + remote click/typing).
 
 Permissions macOS will ask for (give them to Terminal): Calendars, Screen & System Audio Recording, Accessibility,
 Automation (Spotify, Music, Chrome, System Events, Finder). For live YouTube and YouTube Music: install the Chrome extension (below).

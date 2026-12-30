@@ -50,6 +50,42 @@ func chromeYouTube(_ js: String, activate: Bool) {
   out([:] as [String: Any])
 }
 
+// Regular (Dock) apps, with an icon PNG cached per bundle id.
+func apps(iconDir: String) {
+  var list: [[String: Any]] = []
+  for a in NSWorkspace.shared.runningApplications where a.activationPolicy == .regular {
+    var d: [String: Any] = ["pid": a.processIdentifier, "name": a.localizedName ?? "?", "active": a.isActive, "hidden": a.isHidden]
+    if let b = a.bundleIdentifier {
+      d["bundle"] = b
+      let file = iconDir + "/" + b.replacingOccurrences(of: "/", with: "_") + ".png"
+      if !FileManager.default.fileExists(atPath: file), let icon = a.icon {
+        let size = NSSize(width: 96, height: 96)
+        let img = NSImage(size: size)
+        img.lockFocus(); icon.draw(in: NSRect(origin: .zero, size: size)); img.unlockFocus()
+        if let t = img.tiffRepresentation, let r = NSBitmapImageRep(data: t), let png = r.representation(using: .png, properties: [:]) {
+          try? png.write(to: URL(fileURLWithPath: file))
+        }
+      }
+      if FileManager.default.fileExists(atPath: file) { d["icon"] = file }
+    }
+    list.append(d)
+  }
+  out(list)
+}
+
+func appAction(pid: Int32, action: String) {
+  guard let a = NSRunningApplication(processIdentifier: pid), a.activationPolicy == .regular else { out(["ok": false, "error": "not running"]); return }
+  var ok = false
+  switch action {
+  case "quit": ok = a.terminate()
+  case "force": ok = a.forceTerminate()
+  case "hide": ok = a.hide()
+  case "focus": ok = a.activate()
+  default: break
+  }
+  out(["ok": ok, "name": a.localizedName ?? ""])
+}
+
 func out(_ o: Any) {
   if let d = try? JSONSerialization.data(withJSONObject: o) { FileHandle.standardOutput.write(d) }
 }
@@ -194,6 +230,8 @@ case "mediakey":
   mediaKey(k)
 case "chrome": chromeYouTube(a.count > 2 ? a[2] : "", activate: a.count > 3 && a[3] == "activate")
 case "clipboard": clipboard()
+case "apps": apps(iconDir: a.count > 2 ? a[2] : NSTemporaryDirectory())
+case "app": appAction(pid: Int32(a.count > 2 ? a[2] : "") ?? 0, action: a.count > 3 ? a[3] : "")
 case "screensize": let s = mainSize(); out(["width": s.width, "height": s.height])
 case "click": click(Double(a[2]) ?? 0, Double(a[3]) ?? 0)
 case "scroll": scroll(Int32(a[2]) ?? 0)

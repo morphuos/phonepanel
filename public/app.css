@@ -270,3 +270,16 @@ h2 { color: rgba(255,255,255,.7); }
 .prompt { background: rgba(40,24,8,.85); }
 #tapToEnable { background: linear-gradient(135deg, #ffb066, #ff6a88); bottom: 52px; }
 .screen-wrap { background: rgba(0,0,0,.6); }
+
+/* open apps */
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.app-card { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 10px; backdrop-filter: blur(18px); }
+.app-card.front { border-color: var(--accent2); }
+.app-top { display: flex; gap: 10px; align-items: center; cursor: pointer; min-width: 0; }
+.app-top img, .app-letter { width: 40px; height: 40px; border-radius: 10px; flex: none; }
+.app-letter { display: grid; place-items: center; font-weight: 700; font-size: 18px; background: linear-gradient(135deg, #ff416c, #6a3cff); }
+.app-top .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-card .row { display: flex; gap: 8px; }
+.app-card .row button { flex: 1; }
+button.danger { background: rgba(255,70,90,.18); color: #ff8a98; }
+button.danger.armed { background: #ff3b55; color: #fff; }

@@ -88,7 +88,7 @@ function snapshot() {
     stats: cache.stats, media: cache.media, volume: cache.volume,
     prompts: pendingList(), activity, claude: agents.claudeList(), codex: agents.codexList(),
     calendar: mac.getCalendar(), mail: mail.get(), clips: mac.clips.slice(0, 30), files: mac.shelfList(),
-    builtins: mac.BUILTINS, builtinState: cache.builtins, quitApps: mac.quitApps,
+    builtins: mac.BUILTINS, builtinState: cache.builtins, quitApps: mac.quitApps, running: cache.running || [],
     custom: config.shortcuts.map(({ id, label }) => ({ id, label })), userShortcuts: mac.getUserShortcuts(),
   };
 }
@@ -116,6 +116,7 @@ const tickMedia = every(1500, async () => {
   cache.media = m; cache.volume = v;
   broadcast('media', m); broadcast('volume', v);
 });
+const tickRunning = every(3000, async () => { cache.running = await mac.runningApps(); broadcast('running', cache.running); });
 const tickBuiltins = every(3000, async () => { cache.builtins = await mac.builtinState(); broadcast('builtinState', cache.builtins); });
 every(1500, async () => { if (await mac.pollClipboard()) broadcast('clips', mac.clips.slice(0, 30)); }, false);
 every(4000, async () => { if (await mac.pollApps()) broadcast('quitApps', mac.quitApps); }, false);
@@ -224,9 +225,10 @@ const routes = {
   'POST /api/files/add': async (req, res) => {
     if (!isLocal(req)) return json(res, 403, {});
     const { paths } = await readBody(req);
-    for (const p of paths || []) { try { fs.cpSync(p, mac.uniquePath(path.basename(p)), { recursive: true }); } catch (e) { console.error(e.message); } }
+    let moved = 0;
+    for (const p of paths || []) { try { if (await mac.moveToShelf(p)) moved++; } catch (e) { console.error(e.message); } }
     broadcast('files', mac.shelfList());
-    json(res, 200, { ok: true });
+    json(res, 200, { ok: true, moved });
   },
   'POST /api/remote': async (req, res) => { await mac.remote(await readBody(req)); json(res, 200, { ok: true }); },
   'POST /api/refresh': async (req, res) => {
@@ -239,6 +241,12 @@ const routes = {
   'POST /api/ext/youtube': async (req, res) => {
     if (!isLocal(req)) return json(res, 403, {});
     json(res, 200, { commands: media.extReport(await readBody(req)) });
+  },
+  'POST /api/apps': async (req, res) => {
+    const { pid, action } = await readBody(req);
+    const r = await mac.appAction(Number(pid), action);
+    setTimeout(tickRunning, 600); setTimeout(tickRunning, 2500);
+    json(res, 200, r || { ok: false });
   },
   'GET /api/state': async (req, res) => { lastStateHit = Date.now(); json(res, 200, snapshot()); },
   'GET /api/info': async (req, res) => json(res, 200, { urls: lanIPs().map((ip) => `http://${ip}:${config.port}/?t=${config.token}`) }),
@@ -294,12 +302,18 @@ const server = http.createServer(async (req, res) => {
     for (const k of Object.keys(s)) res.write(`event: ${k}\ndata: ${JSON.stringify(s[k])}\n\n`);
     const ping = setInterval(() => res.write(': ping\n\n'), 15000);
     req.on('close', () => { clients.delete(res); clearInterval(ping); });
-    tickStats(); tickMedia(); tickBuiltins();
+    tickStats(); tickMedia(); tickBuiltins(); tickRunning();
     return;
   }
   if (p === '/screen.mjpg') {
     res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=frame', 'Cache-Control': 'no-cache' });
     return mac.addViewer(res);
+  }
+  if (p.startsWith('/appicon/')) {
+    const f = path.join(mac.ICONS, path.basename(decodeURIComponent(p.slice(9))));
+    if (!f.endsWith('.png') || !fs.existsSync(f)) return json(res, 404, {});
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'max-age=86400' });
+    return fs.createReadStream(f).pipe(res);
   }
   if (p.startsWith('/files/')) {
     const f = path.join(mac.SHELF, mac.safeName(decodeURIComponent(p.slice(7))));
