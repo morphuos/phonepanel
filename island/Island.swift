@@ -496,8 +496,7 @@ struct IslandView: View {
           .background(RoundedRectangle(cornerRadius: 14).fill(Pane.shelf.colors[0].opacity(on ? 0.22 : 0.09)))
           .offset(y: on ? -2 : 0)
           .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovered = h ? "f-" + f.name : (hovered == "f-" + f.name ? nil : hovered) } }
-          .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
-          .onTapGesture(count: 2) { NSWorkspace.shared.open(url) }
+          .overlay(FileDragSource(url: url))
           .help("Drag it out, or double-click to open")
         }
       }.padding(.vertical, 4).padding(.horizontal, 2)
@@ -667,6 +666,42 @@ struct NotchShape: Shape {
   }
 }
 
+// MARK: - dragging a shelf file out
+
+// Hands Finder the real file (not its contents), so it keeps its name, and lets Finder move it:
+// dropped on the same disk the file leaves the shelf. Double-click opens it.
+var draggingFromShelf = false // our own drag out: don't open the drop zone for it
+
+final class FileDragNSView: NSView, NSDraggingSource {
+  var url: URL!
+  private var downAt: NSPoint?
+  override func mouseDown(with e: NSEvent) {
+    downAt = e.locationInWindow
+    if e.clickCount == 2 { NSWorkspace.shared.open(url) }
+  }
+  override func mouseDragged(with e: NSEvent) {
+    guard let start = downAt, hypot(e.locationInWindow.x - start.x, e.locationInWindow.y - start.y) > 4 else { return }
+    downAt = nil
+    let item = NSDraggingItem(pasteboardWriter: url as NSURL)
+    let icon = NSWorkspace.shared.icon(forFile: url.path)
+    icon.size = NSSize(width: 48, height: 48)
+    let p = convert(e.locationInWindow, from: nil)
+    item.setDraggingFrame(NSRect(x: p.x - 24, y: p.y - 24, width: 48, height: 48), contents: icon)
+    draggingFromShelf = true
+    beginDraggingSession(with: [item], event: e, source: self)
+  }
+  func draggingSession(_ s: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) { draggingFromShelf = false }
+  func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation {
+    c == .outsideApplication ? [.move, .copy, .generic] : []
+  }
+}
+
+struct FileDragSource: NSViewRepresentable {
+  let url: URL
+  func makeNSView(context: Context) -> FileDragNSView { let v = FileDragNSView(); v.url = url; return v }
+  func updateNSView(_ v: FileDragNSView, context: Context) { v.url = url }
+}
+
 // MARK: - window
 
 final class WindowModel: ObservableObject {
@@ -804,7 +839,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let inside = islandRect().insetBy(dx: -4, dy: -4).contains(m)
     let hasPrompt = !(store.snap?.prompts ?? []).isEmpty
     // while dragging a file near the top of the screen, open a drop zone
-    let dragging = isDraggingFile()
+    let dragging = isDraggingFile() && !draggingFromShelf
     let nearTop = m.y > panel.frame.maxY - 160 && abs(m.x - panel.frame.midX) < 360
     let wantDrop = dragging && nearTop && !model.expanded
     if wantDrop != model.dragging { withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { model.dragging = wantDrop } }
