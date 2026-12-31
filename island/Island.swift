@@ -229,12 +229,19 @@ struct IslandView: View {
           AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Pane.now.gradient }
             .frame(width: 20, height: 20).clipShape(RoundedRectangle(cornerRadius: 5))
         } else if playing { Image(systemName: "music.note").font(.system(size: 11)).foregroundStyle(Pane.now.gradient) }
+        else {
+          // idle: a small glowing dot so the island is visible next to the notch (orange = server not running)
+          let c = store.online ? pane.colors : [Color.orange, Color.red]
+          Circle().fill(LinearGradient(colors: c, startPoint: .topLeading, endPoint: .bottomTrailing))
+            .frame(width: 7, height: 7).shadow(color: c[0], radius: 4)
+        }
       }.frame(width: 34)
       Spacer()
       Group {
         if let f = store.flash { Text(f.0).font(.system(size: 11, weight: .medium)).foregroundColor(f.1).lineLimit(1) }
         else if !prompts.isEmpty { Text("Claude").font(.system(size: 11, weight: .bold)).foregroundStyle(LinearGradient(colors: promptColors, startPoint: .leading, endPoint: .trailing)) }
         else if playing { Bars().frame(width: 20, height: 13) }
+        else { Image(systemName: pane.icon).font(.system(size: 10, weight: .semibold)).foregroundStyle(pane.gradient).opacity(0.85) }
       }.frame(minWidth: 34)
     }
     .padding(.horizontal, 10)
