@@ -41,7 +41,16 @@ function settle(tab) {
   document.body.style.setProperty('--accent2', THEME[tab][2]);
   document.querySelectorAll('#dots i').forEach((d) => d.classList.toggle('on', d.dataset.dot === tab));
   const img = $('screenImg');
-  if (tab === 'screen') { if (!img.getAttribute('src')) img.src = '/screen.mjpg?' + Date.now(); }
+  if (tab === 'screen') {
+    if (!img.getAttribute('src')) img.src = '/screen.mjpg?' + Date.now();
+    // Safari shows a broken image without an error event when the stream ends: check after a moment
+    setTimeout(async () => {
+      if (img.naturalWidth) return;
+      const r = await fetch('/api/screen/status').then((x) => x.json()).catch(() => ({}));
+      $('screenNote').textContent = 'No picture from the Mac. On the Mac: System Settings → Privacy & Security → Screen & System Audio Recording → turn on Terminal, then run start.command again.' + (r.error ? ` (${r.error.trim().slice(0, 140)})` : '');
+      img.removeAttribute('src');
+    }, 4000);
+  }
   else if (img.getAttribute('src')) img.removeAttribute('src');
 }
 function paintBg() {

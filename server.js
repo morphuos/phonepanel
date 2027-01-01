@@ -248,6 +248,7 @@ const routes = {
     setTimeout(tickRunning, 600); setTimeout(tickRunning, 2500);
     json(res, 200, r || { ok: false });
   },
+  'GET /api/screen/status': async (req, res) => json(res, 200, { error: mac.streamErrorText() }),
   'GET /api/state': async (req, res) => { lastStateHit = Date.now(); json(res, 200, snapshot()); },
   'GET /api/info': async (req, res) => json(res, 200, { urls: lanIPs().map((ip) => `http://${ip}:${config.port}/?t=${config.token}`) }),
 };
